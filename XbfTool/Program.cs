@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using LibXbf;
 using LibXbf.Output;
 using LibXbf.Pe;
+using XbfTool.Tui;
 
 namespace XbfTool;
 
@@ -12,6 +13,13 @@ internal static class Program
         xbf - extract XBF resources from PE files, and convert XBF v1 (Windows 8.1 / Windows Phone 8.1) to XAML or JSON
 
         Usage:
+          xbf
+              In a terminal, opens the interactive viewer (see xbf ui). Otherwise, as when
+              input or output is redirected, prints this help and exits with 2.
+          xbf ui [<file>]
+              Opens the interactive viewer: the node tree and metadata beside the decompiled XAML,
+              with saving as XAML or JSON. <file> may be an .xbf file, or a DLL/EXE whose XBF
+              resources are listed to pick from. Needs a terminal.
           xbf extract <pe-file>... -o <dir> [--type <type>]
               Writes the resources of each DLL/EXE to <dir>, named after the resource
               (e.g. BUTTON.GENERIC.XBF). --type defaults to 256, where Windows stores XBF.
@@ -29,11 +37,20 @@ internal static class Program
         Exit code: 0 when every input succeeded, 1 when any failed, 2 on a usage error.
         """;
 
-    private static int Main(string[] args)
+    private static int Main(string[] args) => Run(args, ViewerApp.CanRun);
+
+    /// <param name="args">The command line.</param>
+    /// <param name="interactive">Whether the viewer can run, i.e. input and output are a terminal.</param>
+    internal static int Run(string[] args, bool interactive)
     {
+        if (args.Length == 0 && interactive)
+        {
+            return ViewerApp.Run(null);
+        }
+
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
-            Console.WriteLine(Usage);
+            Console.WriteLine(Usage.ReplaceLineEndings());
             return args.Length == 0 ? 2 : 0;
         }
 
@@ -46,6 +63,7 @@ internal static class Program
                 "xaml" => Convert(options, json: false),
                 "json" => Convert(options, json: true),
                 "info" => Info(options),
+                "ui" => Ui(options, interactive),
                 _ => throw new UsageException($"Unknown command '{args[0]}'."),
             };
         }
@@ -104,7 +122,7 @@ internal static class Program
         foreach (string path in ExpandInputs(options.RequireInputs(), includeXaml: json))
         {
             count++;
-            string outputName = OutputStem(path) + (json ? ".json" : ".xaml");
+            string outputName = OutputNames.Stem(path) + (json ? ".json" : ".xaml");
             var entry = new JsonObject { ["input"] = Path.GetFileName(path), ["output"] = outputName };
             try
             {
@@ -146,6 +164,26 @@ internal static class Program
 
         Console.WriteLine($"{count - failures} of {count} converted to {(json ? "JSON" : "XAML")} in {output}");
         return failures == 0 && count > 0 ? 0 : 1;
+    }
+
+    private static int Ui(Options options, bool interactive)
+    {
+        if (options.Output is not null || options.Type is not null)
+        {
+            throw new UsageException("ui takes no options.");
+        }
+
+        if (options.Inputs.Count > 1)
+        {
+            throw new UsageException("ui opens one file.");
+        }
+
+        if (!interactive)
+        {
+            throw new UsageException("ui needs a terminal: input and output must not be redirected.");
+        }
+
+        return ViewerApp.Run(options.Inputs.Count == 1 ? options.Inputs[0] : null);
     }
 
     private static int Info(Options options)
@@ -204,18 +242,6 @@ internal static class Program
         }
     }
 
-    /// <summary><c>BUTTON.GENERIC.XBF</c> becomes <c>button</c>; <c>generic.xaml</c> becomes <c>generic</c>.</summary>
-    private static string OutputStem(string path)
-    {
-        string stem = Path.GetFileNameWithoutExtension(path);
-        if (stem.EndsWith(".GENERIC", StringComparison.OrdinalIgnoreCase))
-        {
-            stem = stem[..^".GENERIC".Length];
-        }
-
-        return stem.ToLowerInvariant();
-    }
-
     private static string SafeFileName(string name)
     {
         char[] invalid = Path.GetInvalidFileNameChars();
@@ -229,6 +255,8 @@ internal static class Program
         public string? Output { get; private set; }
 
         public string? Type { get; private set; }
+
+        public List<string> Inputs => _inputs;
 
         public static Options Parse(ReadOnlySpan<string> args)
         {

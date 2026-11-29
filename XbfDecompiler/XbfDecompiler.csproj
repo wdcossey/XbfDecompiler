@@ -1,9 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    WPF only builds on Windows. Elsewhere this project builds as an empty library, so the solution (and the xbf CLI)
+    still builds on Linux and macOS. Pass -p:BuildWpf=true or -p:BuildWpf=false to override.
+  -->
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <BuildWpf Condition="'$(BuildWpf)' == ''">$([MSBuild]::IsOSPlatform('Windows'))</BuildWpf>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <RootNamespace>XbfDecompiler</RootNamespace>
     <AssemblyName>XbfDecompiler</AssemblyName>
     <Product>XBF Decompiler</Product>
@@ -11,8 +16,25 @@
     <Description>Shows the internal structure of a XAML Binary File (XBF)</Description>
   </PropertyGroup>
 
-  <ItemGroup>
+  <PropertyGroup Condition="'$(BuildWpf)' == 'true'">
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(BuildWpf)' != 'true'">
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BuildWpf)' == 'true'">
     <ProjectReference Include="..\LibXbf\LibXbf.csproj" />
   </ItemGroup>
+
+  <Target Name="ReportWpfSkipped" BeforeTargets="Build" Condition="'$(BuildWpf)' != 'true'">
+    <Message Importance="high" Text="XbfDecompiler: WPF needs Windows, so the GUI was skipped (BuildWpf=false)." />
+  </Target>
 
 </Project>
