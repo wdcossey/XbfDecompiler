@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LibXbf\LibXbf.csproj" />
+    <ProjectReference Include="..\XbfTool\XbfTool.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -12,16 +12,22 @@ the original company and copyright attribution.
 | Project | What it is |
 |---|---|
 | `LibXbf` | The library: `XbfFile.Load`, `XamlOutput`, `JsonOutput`, `TreeOutput`, `MetadataOutput`, and `Pe.PeResource` (reads resources out of a DLL) |
-| `XbfTool` | `xbf`, the command-line tool |
-| `XbfDecompiler` | A WPF viewer: node tree, metadata and XAML side by side |
+| `XbfTool` | `xbf`, the command-line tool, with a terminal viewer when run with no arguments. Runs on Linux, Windows and macOS |
+| `XbfDecompiler` | A WPF viewer: node tree, metadata and XAML side by side. Windows only; elsewhere it builds as an empty placeholder |
 | `LibXbf.Tests` | xUnit v3. The tests in `ReferenceFileTests` run on real Windows Phone 8.1 files from the directory named by `XBF_SAMPLES_DIR`, and skip when it isn't set |
 
 ```sh
+sudo dnf install dotnet-sdk-10.0        # Fedora; any .NET 10 SDK will do
 dotnet build XbfDecompiler.slnx
 dotnet test --solution XbfDecompiler.slnx
 ```
 
+The WPF viewer only builds on Windows. On other systems `XbfDecompiler` builds as an empty library, so the solution
+still builds; `-p:BuildWpf=true` or `-p:BuildWpf=false` overrides the choice.
+
 ## `xbf`
+
+The full reference, with every option, the exit codes and advice for scripts, is in [docs/cli.md](docs/cli.md).
 
 ```sh
 xbf extract Windows.UI.Xaml.Phone.dll -o xbf        # resources of type 256: BUTTON.GENERIC.XBF, ...
@@ -32,6 +38,12 @@ xbf info xbf/LISTVIEWBASEITEM.GENERIC.XBF
 
 A directory input means every `.xbf` file directly inside it (and, for `json`, every `.xaml` file). The exit code is 0
 when every input succeeded, 1 when any failed and 2 on a usage error. `xbf --help` gives the details.
+
+Run in a terminal with no arguments, or as `xbf ui [file]`, `xbf` opens a viewer: the resources of a DLL or an
+`.xbf` file, their node trees and metadata, and the decompiled XAML, which can be saved as XAML or JSON. When its
+input or output is redirected, as in a script, `xbf` with no arguments prints the usage and exits with 2 instead.
+
+![The xbf viewer](docs/images/xbf-viewer.png)
 
 Windows 8.1 and Windows Phone 8.1 keep compiled XAML in their DLLs as resources of **type 256**, named after the file.
 `Windows.UI.Xaml.Phone.dll` from the Windows Phone 8.1 emulator image holds 60: one per control, plus
